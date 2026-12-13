@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en" data-material="solid" data-starting>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FruityPost</title>
+    <link rel="icon" type="image/png" href="/src-tauri/icons/32x32.png" />
+    <style>
+      html[data-starting] { background: #afe2f7; }
+      html[data-starting] body { visibility: hidden; }
+    </style>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body class="fr-window">
+    <header class="fr-titlebar fr-titlebar--glass" id="window-chrome" hidden>
+      <div class="fr-titlebar__drag" data-tauri-drag-region>
+        <img data-fruity-icon width="18" height="18" alt="" />
+        <span class="fr-titlebar__title" data-tauri-drag-region>FruityPost</span>
+      </div>
+      <div class="fr-titlebar__controls">
+        <button class="fr-caption" id="window-minimize" aria-label="Minimize" type="button">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6h10" /></svg>
+        </button>
+        <button class="fr-caption" id="window-maximize" aria-label="Maximize or restore" type="button">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" /></svg>
+        </button>
+        <button class="fr-caption fr-caption--close" id="window-close" aria-label="Close" type="button">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 2 8 8m0-8-8 8" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace-scroll fr-glass-scrollbar">
+      <main class="workspace" aria-label="FruityPost">
+        <div class="fr-panel fr-panel--glass workbench">
+          <form class="request-panel" id="request-form" aria-labelledby="request-heading" novalidate>
+            <fieldset class="request-fields" id="request-fields">
+              <legend class="fr-sr-only">Request controls</legend>
+              <header class="request-toolbar">
+                <h1 class="fr-subheading" id="request-heading">Request</h1>
+                <button class="fr-button fr-button--compact fr-button--glass-quiet" id="clear-request" type="button">Clear</button>
+              </header>
+
+              <div class="request-composer">
+                <div class="fr-well request-address">
+                  <div class="fr-field method-field">
+                    <label class="fr-sr-only" id="request-method-label" for="request-method">Method</label>
+                    <select class="fr-select" id="request-method" aria-labelledby="request-method-label">
+                      <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option>
+                      <option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+                    </select>
+                    <div class="fr-glass-select" id="request-method-control" hidden>
+                      <button class="fr-button fr-glass-select__trigger" id="request-method-trigger" type="button"
+                              aria-haspopup="listbox" aria-expanded="false" aria-controls="request-method-menu"
+                              aria-labelledby="request-method-label request-method-value">
+                        <span id="request-method-value"></span><span aria-hidden="true">▾</span>
+                      </button>
+                      <div class="fr-glass-select__menu" id="request-method-menu" role="listbox"
+                           aria-labelledby="request-method-label" hidden></div>
+                    </div>
+                  </div>
+                  <div class="fr-field url-field">
+                    <label class="fr-sr-only" for="request-url">Request URL</label>
+                    <input class="fr-input fr-mono" id="request-url" type="url" required spellcheck="false"
+                           autocomplete="off" placeholder="https://api.example.com/users" aria-describedby="url-error" />
+                  </div>
+                </div>
+                <button class="fr-button fr-button--primary fr-button--hero send-button" id="send-request" type="submit"
+                        aria-keyshortcuts="Control+Enter Meta+Enter">
+                  <span class="fr-spinner" id="send-spinner" aria-hidden="true" hidden></span>
+                  <span id="send-label">Send</span>
+                  <span class="fr-button__arrow" id="send-arrow" aria-hidden="true">→</span>
+                </button>
+                <p class="fr-field-error" id="url-error" hidden>Enter an absolute HTTP or HTTPS URL.</p>
+              </div>
+
+              <div class="fr-tabs request-tabs" data-fr-tabs>
+                <div class="fr-tabs__list request-tab-strip" role="tablist" aria-label="Request settings">
+                  <button class="fr-tab" id="params-tab" type="button" role="tab" aria-selected="true" aria-controls="params-panel">Params</button>
+                  <button class="fr-tab" id="auth-tab" type="button" role="tab" aria-selected="false" aria-controls="auth-panel" tabindex="-1">Auth</button>
+                  <button class="fr-tab" id="headers-tab" type="button" role="tab" aria-selected="false" aria-controls="headers-panel" tabindex="-1">Headers</button>
+                  <button class="fr-tab" id="body-tab" type="button" role="tab" aria-selected="false" aria-controls="body-panel" tabindex="-1">Body</button>
+                </div>
+
+                <div class="fr-well request-tab-panel" id="params-panel" role="tabpanel" aria-labelledby="params-tab">
+                  <header class="editor-toolbar">
+                    <h2 class="fr-label">Query parameters</h2>
+                    <button class="fr-button fr-button--compact" id="add-param" type="button">+ Add parameter</button>
+                  </header>
+                  <div class="fr-well request-row-editor">
+                    <div class="request-row-grid request-columns fr-label fr-glass-scrollbar" aria-hidden="true">
+                      <span>On</span><span>Key</span><span>Value</span>
+                    </div>
+                    <div class="request-rows fr-glass-scrollbar" id="param-rows"></div>
+                  </div>
+                </div>
+                <div class="fr-well request-tab-panel" id="headers-panel" role="tabpanel" aria-labelledby="headers-tab" hidden>
+                  <header class="editor-toolbar">
+                    <h2 class="fr-label">Request headers</h2>
+                    <button class="fr-button fr-button--compact" id="add-header" type="button">+ Add header</button>
+                  </header>
+                  <div class="fr-well request-row-editor">
+                    <div class="request-row-grid request-columns fr-label fr-glass-scrollbar" aria-hidden="true">
+                      <span>On</span><span>Name</span><span>Value</span>
+                    </div>
+                    <div class="request-rows fr-glass-scrollbar" id="header-rows"></div>
+                  </div>
+                </div>
+                <div class="fr-well request-tab-panel fr-glass-scrollbar" id="auth-panel" role="tabpanel" aria-labelledby="auth-tab" hidden>
+                  <div class="request-options">
+                    <fieldset class="fr-fieldset fr-segments mode-selector" id="auth-kind">
+                      <legend class="fr-legend">Authentication</legend>
+                      <div class="mode-options">
+                        <label class="fr-segment"><input type="radio" name="request-auth" value="none" checked /><span>None</span></label>
+                        <label class="fr-segment"><input type="radio" name="request-auth" value="bearer" /><span>Bearer token</span></label>
+                        <label class="fr-segment"><input type="radio" name="request-auth" value="basic" /><span>Basic auth</span></label>
+                      </div>
+                    </fieldset>
+                    <p class="fr-help option-note" id="auth-none">You can also supply an Authorization header in the Headers tab.</p>
+                    <div class="fr-field" id="bearer-fields" hidden>
+                      <label class="fr-label" for="auth-token">Token</label>
+                      <div class="fr-password-field" data-fr-password>
+                        <input class="fr-input fr-mono" id="auth-token" type="password" autocomplete="off" spellcheck="false" />
+                        <button class="fr-button fr-button--compact fr-button--glass" type="button" aria-controls="auth-token"
+                                data-fr-password-toggle data-fr-show-label="Show" data-fr-hide-label="Hide">
+                          <span data-fr-password-label>Show</span><span class="fr-sr-only"> token</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="basic-fields" id="basic-fields" hidden>
+                      <div class="fr-field">
+                        <label class="fr-label" for="auth-username">Username</label>
+                        <input class="fr-input" id="auth-username" type="text" autocomplete="off" spellcheck="false" />
+                      </div>
+                      <div class="fr-field">
+                        <label class="fr-label" for="auth-password">Password</label>
+                        <div class="fr-password-field" data-fr-password>
+                          <input class="fr-input fr-mono" id="auth-password" type="password" autocomplete="off" />
+                          <button class="fr-button fr-button--compact fr-button--glass" type="button" aria-controls="auth-password"
+                                  data-fr-password-toggle data-fr-show-label="Show" data-fr-hide-label="Hide">
+                            <span data-fr-password-label>Show</span><span class="fr-sr-only"> password</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="fr-well request-tab-panel fr-glass-scrollbar" id="body-panel" role="tabpanel" aria-labelledby="body-tab" hidden>
+                  <div class="request-options">
+                    <fieldset class="fr-fieldset fr-segments mode-selector" id="body-kind" aria-describedby="body-help">
+                      <legend class="fr-legend">Body format</legend>
+                      <div class="mode-options">
+                        <label class="fr-segment"><input type="radio" name="request-body-format" value="none" checked /><span>None</span></label>
+                        <label class="fr-segment"><input type="radio" name="request-body-format" value="json" /><span>Raw JSON</span></label>
+                        <label class="fr-segment"><input type="radio" name="request-body-format" value="text" /><span>Raw text</span></label>
+                      </div>
+                    </fieldset>
+                    <p class="fr-help option-note" id="body-help">GET and HEAD requests have no body.</p>
+                    <p class="fr-help option-note" id="body-none" hidden>Select Raw JSON or Raw text to add a body.</p>
+                    <div class="fr-field" id="body-editor" hidden>
+                      <label class="fr-label" for="body-value">Request body</label>
+                      <textarea class="fr-input fr-mono fr-glass-scrollbar" id="body-value" rows="3" spellcheck="false"
+                                autocomplete="off" aria-describedby="body-error"></textarea>
+                      <p class="fr-field-error" id="body-error" hidden>Enter valid JSON.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+          </form>
+
+          <hr class="fr-divider workbench-divider" />
+          <section class="fr-well fr-tabs editor-deck response-panel" aria-labelledby="response-heading" data-fr-tabs>
+            <header class="fr-panel-header deck-navigation response-heading">
+              <h2 class="fr-subheading" id="response-heading">Response</h2>
+              <dl class="response-summary" id="response-summary" hidden>
+                <div><dt class="fr-sr-only">HTTP status</dt><dd class="fr-status" id="response-status"></dd></div>
+                <div><dt class="fr-sr-only">Elapsed time</dt><dd class="fr-badge" id="response-time"></dd></div>
+                <div><dt class="fr-sr-only">Captured bytes</dt><dd class="fr-badge" id="response-size"></dd></div>
+              </dl>
+            </header>
+
+            <div class="response-toolbar">
+              <div class="fr-tabs__list fr-tabs__list--glass-pill" id="response-view-tabs" role="tablist" aria-label="Response views">
+                <button class="fr-tab" id="response-body-tab" type="button" role="tab" aria-selected="true" aria-controls="response-body-panel">Body</button>
+                <button class="fr-tab" id="response-headers-tab" type="button" role="tab" aria-selected="false" aria-controls="response-headers-panel" tabindex="-1">Headers</button>
+              </div>
+              <button class="fr-button fr-button--compact" id="copy-response" type="button" disabled>Copy</button>
+            </div>
+
+            <div class="response-inspector" id="response-inspector" aria-busy="false">
+              <div class="fr-segments response-format-options" id="response-format-tabs" role="radiogroup" aria-label="Response body format" hidden>
+                <label class="fr-segment"><input type="radio" name="response-format" id="pretty-tab" aria-controls="pretty-panel" checked /><span>Pretty</span></label>
+                <label class="fr-segment"><input type="radio" name="response-format" id="raw-tab" aria-controls="raw-panel" /><span>Raw</span></label>
+              </div>
+              <div class="fr-empty--inline response-empty" id="response-empty">
+                <span class="fr-empty__emblem" aria-hidden="true">⇄</span>
+                <div><strong>No response yet</strong><p class="fr-help">Send a request to inspect its response.</p></div>
+              </div>
+              <div class="fr-status-strip response-loading" id="response-loading" hidden>
+                <span class="fr-spinner" aria-hidden="true"></span> Sending request…
+              </div>
+              <p class="fr-status fr-status--error" id="response-error" hidden></p>
+              <div id="response-views" hidden>
+                <p class="fr-status fr-status--warning inspector-notice" id="truncated-notice" hidden>Response truncated at 5 MiB.</p>
+                <div class="response-body" id="response-body-panel" role="tabpanel" aria-labelledby="response-body-tab">
+                  <div class="response-view" id="pretty-panel">
+                    <p class="fr-help inspector-notice" id="pretty-note" hidden></p>
+                    <pre class="fr-mono fr-glass-scrollbar response-content" id="pretty-content" tabindex="0" aria-label="Pretty response body"></pre>
+                  </div>
+                  <div class="response-view" id="raw-panel" hidden>
+                    <p class="fr-help inspector-notice" id="raw-note" hidden></p>
+                    <pre class="fr-mono fr-glass-scrollbar response-content" id="raw-content" tabindex="0" aria-label="Raw response body"></pre>
+                  </div>
+                </div>
+                <div class="response-view" id="response-headers-panel" role="tabpanel" aria-labelledby="response-headers-tab" hidden>
+                  <p class="fr-help inspector-notice" id="headers-note" hidden>No response headers.</p>
+                  <dl class="fr-mono fr-glass-scrollbar response-content response-headers" id="response-headers"
+                      tabindex="0" aria-label="Response headers"></dl>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="fr-footer">
+          <p class="fr-footer__status">
+            <span class="fr-statusbar__light" aria-hidden="true"></span>
+            <strong>FruityUI <span data-fruity-ui-version></span></strong>
+          </p>
+          <div class="fr-footer__actions">
+            <span class="fr-caption-text">Send <kbd class="fr-key" data-send-shortcut>Ctrl + Enter</kbd></span>
+            <button class="fr-button fr-button--compact" id="open-test-apis" data-fr-open-dialog="test-apis-dialog" type="button" hidden>
+              Test APIs
+            </button>
+            <button class="fr-help-button" data-fr-open-dialog="about-dialog" type="button">
+              <span aria-hidden="true">?</span> Help &amp; About
+            </button>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <dialog class="fr-dialog fr-dialog--help fr-dialog--scroll-body" id="test-apis-dialog" aria-labelledby="test-apis-title">
+      <header class="fr-dialog__header fr-about-header">
+        <div>
+          <h2 class="fr-heading" id="test-apis-title">Test APIs</h2>
+          <p class="fr-help">Loading an example replaces the current request. Press Send to run it.</p>
+        </div>
+      </header>
+      <div class="fr-dialog__body fr-glass-scrollbar" tabindex="0" role="region" aria-label="Public test requests">
+        <ul class="fr-list" id="test-api-list"></ul>
+      </div>
+      <form class="fr-dialog__actions" method="dialog">
+        <button class="fr-button fr-button--primary" type="submit" autofocus>Done</button>
+      </form>
+    </dialog>
+
+    <dialog class="fr-dialog fr-dialog--help fr-dialog--scroll-body" id="about-dialog" aria-labelledby="about-title">
+      <header class="fr-dialog__header fr-about-header">
+        <img class="fr-brand__icon" data-fruity-icon width="52" height="52" alt="" />
+        <div><h2 class="fr-heading" id="about-title">FruityPost</h2><p class="fr-help">HTTP request client</p></div>
+      </header>
+      <div class="fr-dialog__body fr-glass-scrollbar" tabindex="0" role="region" aria-label="Help and notices">
+        <h3 class="fr-subheading">Send a request</h3>
+        <ol>
+          <li>Choose an HTTP method and enter an HTTP or HTTPS URL.</li>
+          <li>Use the request tabs to add parameters, headers, authentication, or a body.</li>
+          <li>Select Send, then inspect the status, body, and headers in Response.</li>
+        </ol>
+        <dl class="fr-shortcuts">
+          <div><dt>Send request</dt><dd><kbd class="fr-key" data-send-shortcut>Ctrl + Enter</kbd></dd></div>
+          <div><dt>Switch between tabs</dt><dd><kbd class="fr-key">← / →</kbd></dd></div>
+          <div><dt>Close Help &amp; About</dt><dd><kbd class="fr-key">Esc</kbd></dd></div>
+        </dl>
+        <p class="fr-help">
+          Created by George Kapsalakos.<br />
+          FruityPost <span id="app-version"></span> · MIT License · Part of the Fruity Suite<br />
+          FruityUI <span data-fruity-ui-version></span> · MIT License
+        </p>
+        <button class="fr-button fr-button--compact" id="open-repository" type="button">Project repository</button>
+        <details class="fr-disclosure">
+          <summary>Licenses and notices</summary>
+          <div class="fr-disclosure__body license-notices">
+            <section class="license-block">
+              <h4 class="fr-label">FruityPost</h4>
+              <pre class="fr-mono license-text">MIT License
+
+Copyright (c) 2026 George Kapsalakos
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+            </section>
+            <section class="license-block">
+              <h4 class="fr-label">FruityUI</h4>
+              <pre class="fr-mono license-text">MIT License
+
+Copyright (c) 2026 George Kapsalakos
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+            </section>
+            <section class="license-block">
+              <h4 class="fr-label">Third-party open-source software</h4>
+              <p class="fr-help">
+                FruityPost is built with open-source components, including Tauri and its
+                official clipboard and opener plugins (Apache-2.0 OR MIT), reqwest
+                (MIT OR Apache-2.0), rustls (Apache-2.0 OR ISC OR MIT), and serde /
+                serde_json (MIT OR Apache-2.0). Third-party dependencies retain their
+                respective licenses.
+              </p>
+            </section>
+          </div>
+        </details>
+      </div>
+      <form class="fr-dialog__actions" method="dialog">
+        <button class="fr-button fr-button--primary" type="submit" autofocus>Done</button>
+      </form>
+    </dialog>
+
+    <template id="request-row-template">
+      <div class="request-row-grid">
+        <label class="fr-choice fr-choice--chip row-enabled">
+          <input type="checkbox" class="row-active" checked /><span class="fr-sr-only">Enabled</span>
+        </label>
+        <input class="fr-input fr-mono row-key" type="text" spellcheck="false" autocomplete="off" />
+        <input class="fr-input fr-mono row-value" type="text" spellcheck="false" autocomplete="off" />
+        <button class="fr-button fr-button--compact fr-button--danger-hover row-remove" type="button">Remove</button>
+      </div>
+    </template>
+    <template id="test-api-template">
+      <li class="fr-list-row">
+        <div class="fr-list-row__content">
+          <div class="test-api-title"><span class="fr-badge" data-test-method></span><strong data-test-title></strong></div>
+          <code class="fr-mono test-api-endpoint" data-test-url></code>
+          <div class="fr-help test-api-setup" data-test-setup hidden></div>
+          <p class="fr-help" data-test-result></p>
+        </div>
+        <button class="fr-button fr-button--compact" data-load-test type="button">Load request</button>
+      </li>
+    </template>
+    <div class="fr-sr-only" id="workspace-status" role="status" aria-atomic="true"></div>
+    <div class="fr-toasts" id="workspace-toasts" role="status"></div>
+  </body>
+</html>
